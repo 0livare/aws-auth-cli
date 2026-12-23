@@ -133,7 +133,7 @@ role_arn = ...
 one_password_item = AWS Prod MFA
 ```
 
-With this configured, `aws-auth -p <profile>` assumes the role with no token
+With this configured, `aws-auth <profile>` assumes the role with no token
 argument. If 1Password can't provide the code, you're prompted to type the
 six-digit code. If no `one_password_item` is set anywhere, `aws-auth` warns you,
 and if the profile has no session yet it points `AWS_PROFILE` at the role
@@ -151,16 +151,19 @@ aws-auth
 aws-auth <token>
 
 # Sign in to a profile, fetching the MFA code from 1Password
-aws-auth -p <profile>
+aws-auth <profile>
+
+# Part of the name is enough: this finds rep-nonprod
+aws-auth nonprod
 
 # Select a profile by its 12-digit AWS account ID
-aws-auth -p 342327770208
+aws-auth 342327770208
 
 # Sign in with a manual MFA token (bypasses 1Password)
-aws-auth <token> -p <profile>
+aws-auth <profile> <token>
 
 # Re-authenticate even if the profile still has a valid session
-aws-auth -p <profile> --force
+aws-auth <profile> --force
 
 # Show every profile and its session status
 aws-auth --list
@@ -172,13 +175,25 @@ aws-auth --clear
 aws-auth --restore
 ```
 
+The profile can also be passed with `-p` / `--profile`. A 6-digit argument is
+always read as an MFA token, so a profile with a 6-digit name needs `-p`.
+
+### Partial profile names
+
+A profile name doesn't have to be exact. `aws-auth` ignores case and tries, in
+order: the exact name, whole words (`prod` finds `rep-prod`, not `rep-nonprod`),
+any part of the name, then letters in order (`npd` finds `rep-nonprod`). It stops
+at the first step that finds something. One match is used right away, without the
+picker. Several matches open the picker with only those profiles, or produce an
+error when there's no terminal.
+
 ### Multiple signed-in profiles
 
 Each profile's session lives in its own `-session` profile, so any number of
 profiles can be signed in at once. Switching to a profile whose session has more
-than 5 minutes left just sets `AWS_PROFILE` — no MFA, no `assume-role`. Expired
+than 15 minutes left just sets `AWS_PROFILE` — no MFA, no `assume-role`. Expired
 (or nearly expired) sessions are re-authenticated automatically. Passing a manual
-MFA token or `aws-auth -p <profile> --force` always re-authenticates.
+MFA token or `aws-auth <profile> --force` always re-authenticates.
 
 The interactive picker and `aws-auth --list` show each profile's session status
 (`● 42m left`, `○ expired`, `○ signed out`).
@@ -196,14 +211,14 @@ aws-auth --restore
 
 Every time `aws-auth` sets a profile, it remembers it in `~/.aws/expiry/.last`;
 whichever shell set one most recently wins. `--restore` sets that profile only
-while its session has more than 5 minutes left, and otherwise does nothing, so a
+while its session has more than 15 minutes left, and otherwise does nothing, so a
 new shell never starts with dead credentials. It reads two small files and
 nothing else (no `aws` calls, no MFA, no output), so it doesn't slow down shell
 startup. `aws-auth --clear` forgets the remembered profile.
 
 ### Selecting by account ID
 
-`aws-auth -p` (or `--profile`) accepts either a profile name or the 12-digit AWS account ID
+`aws-auth` accepts either a profile name or the 12-digit AWS account ID
 shown in parentheses in the picker. A unique account match selects that profile
 directly. If multiple profiles share the account, an interactive picker shows only
 those profiles. Without a terminal, ambiguous account IDs produce an error listing

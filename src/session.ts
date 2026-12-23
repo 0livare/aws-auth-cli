@@ -5,7 +5,7 @@ import chalk from './chalk'
 
 // Sessions expiring sooner than this are treated as needing re-authentication
 // so a freshly switched-to profile doesn't die mid-command.
-const MIN_REMAINING_MS = 5 * 60 * 1000
+const MIN_REMAINING_MS = 15 * 60 * 1000
 
 const expiryDir = () => join(homedir(), '.aws', 'expiry')
 

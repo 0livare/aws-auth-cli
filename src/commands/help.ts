@@ -9,7 +9,7 @@ export function help() {
   say()
 
   say(
-    `${chalk.bold('Usage:')} ${chalk.bold.green('aws-auth')} ${chalk.cyan('[token]')} ${chalk.cyan('[flags]')}`,
+    `${chalk.bold('Usage:')} ${chalk.bold.green('aws-auth')} ${chalk.cyan('[profile]')} ${chalk.cyan('[token]')} ${chalk.cyan('[flags]')}`,
   )
 
   say()
@@ -21,16 +21,16 @@ export function help() {
     `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<token>')}                      Select profile and assume role via MFA`,
   )
   say(
-    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('-p')} ${chalk.cyan('<profile>')}                 Set profile and show token status`,
+    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<profile>')}                    Set profile by full or partial name`,
   )
   say(
-    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('-p')} ${chalk.cyan('<account-id>')}              Select a profile by AWS account ID`,
+    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<account-id>')}                 Select a profile by AWS account ID`,
   )
   say(
-    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<token>')} ${chalk.cyan('-p')} ${chalk.cyan('<profile>')}         Set profile and assume role via MFA`,
+    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<profile>')} ${chalk.cyan('<token>')}            Set profile and assume role via MFA`,
   )
   say(
-    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('-p')} ${chalk.cyan('<profile>')} ${chalk.cyan('-f')}              Re-authenticate even if a session is still valid`,
+    `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('<profile>')} ${chalk.cyan('-f')}                 Re-authenticate even if a session is still valid`,
   )
   say(
     `  ${chalk.bold.green('aws-auth')} ${chalk.cyan('--list')}                        Show every profile's session status`,
@@ -42,7 +42,7 @@ export function help() {
   say()
   say(chalk.bold('Flags:'))
   say(
-    `  ${chalk.cyan('-p')}, ${chalk.cyan('--profile')} ${chalk.cyan('<profile>')}           AWS profile name or 12-digit account ID`,
+    `  ${chalk.cyan('-p')}, ${chalk.cyan('--profile')} ${chalk.cyan('<profile>')}           Same as [profile]: full or partial name, or account ID`,
   )
   say(
     `  ${chalk.cyan('-f')}, ${chalk.cyan('--force')}                         Re-authenticate instead of reusing a valid session`,

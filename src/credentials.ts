@@ -27,6 +27,11 @@ export function findProfiles(
   return profiles.filter((profile) => profile.accountId === nameOrAccountId)
 }
 
+/** Whether a section with exactly this name exists in either ~/.aws file */
+export async function profileExists(name: string): Promise<boolean> {
+  return (await readSections()).has(name)
+}
+
 export async function getProfiles(): Promise<ProfileInfo[]> {
   const credFile = Bun.file(credentialsPath())
   if (!(await credFile.exists())) return []

@@ -127,6 +127,39 @@ describe('account ID CLI selection', () => {
   })
 })
 
+describe('partial profile names', () => {
+  test.each([
+    {args: ['sandbox', '-f']},
+    {args: ['sand', '-f']},
+    {args: ['-p', 'sand', '-f']},
+  ])('selects a single match without the picker: $args', async ({args}) => {
+    const result = await run(...args)
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout).toBe(exported('sandbox'))
+    expect(result.stderr).not.toContain('Select a profile')
+    expect(result.stderr).not.toContain('Using manual token')
+  })
+
+  test('an exact name only in ~/.aws/config beats a partial match', async () => {
+    const config = join(home, 'only-config')
+    await Bun.write(config, '[profile sand]\nregion = us-east-1\n')
+    const result = await runWithEnv({AWS_CONFIG_FILE: config}, 'sand')
+    expect(result.stdout).toBe(exported('sand'))
+  })
+
+  test('reports ambiguous and unknown names without exporting', async () => {
+    const ambiguous = await run('s')
+    expect(ambiguous.exitCode).toBe(1)
+    expect(ambiguous.stdout).toBe('')
+    expect(ambiguous.stderr).toContain('sandbox, break-glass, staging-role')
+
+    const unknown = await run('zzz')
+    expect(unknown.exitCode).toBe(1)
+    expect(unknown.stdout).toBe('')
+    expect(unknown.stderr).toContain('No profiles found for "zzz"')
+  })
+})
+
 describe('multiple signed-in profiles', () => {
   const awsCalls = () => join(home, 'aws-calls.log')
   const inMinutes = (m: number) => new Date(Date.now() + m * 60_000)
@@ -292,6 +325,7 @@ describe('signing in', () => {
         '      *) exit 1 ;;',
         '    esac ;;',
         '  "sts assume-role")',
+        '    [ -n "$FAKE_STS_ERROR" ] && echo "$FAKE_STS_ERROR" >&2 && exit 254',
         `    printf 'ASIANEW\\tSECRET\\tTOKEN\\t2099-01-01T00:00:00+00:00\\n' ;;`,
         '  *) exit 1 ;;',
         'esac',
@@ -427,6 +461,22 @@ describe('signing in', () => {
     const result = await runSts({}, '-p', 'staging-role-session')
     expect(result.stdout).toBe(exported('staging-role-session'))
     expect(result.stderr).toContain('Reusing existing session')
+  })
+
+  test('formats an assume-role failure', async () => {
+    const result = await runSts(
+      {
+        FAKE_STS_ERROR:
+          'aws: [ERROR]: An error occurred (AccessDenied) when calling the AssumeRole operation: Bad MFA code',
+      },
+      'staging',
+      '123456',
+    )
+    expect(result.exitCode).toBe(1)
+    expect(result.stdout).toBe('')
+    expect(result.stderr).toEndWith(
+      "  ✖  Couldn't assume role for [staging-role]\n     AccessDenied: Bad MFA code\n",
+    )
   })
 
   test('selects profiles by account ID', async () => {

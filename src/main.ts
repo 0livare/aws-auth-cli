@@ -1,7 +1,13 @@
 #!/usr/bin/env bun
 import {parseCliArgs} from './cli'
 import {help, version} from './commands'
-import {AwsConfigError, findProfiles, getProfiles} from './credentials'
+import {
+  AwsConfigError,
+  findProfiles,
+  getProfiles,
+  profileExists,
+} from './credentials'
+import {fuzzyFindProfiles} from './match'
 import {selectProfile} from './select'
 import {assumeRoleWithMfa} from './mfa'
 import {showTokenStatus} from './token-status'
@@ -72,8 +78,7 @@ async function main() {
     process.exit(0)
   }
 
-  const token = cli.positionals[0]
-  const profile = cli.values.profile
+  const {token, profile} = cli
 
   async function handleProfile(raw: string) {
     const p = baseProfileName(raw)
@@ -120,34 +125,58 @@ async function main() {
     process.exit(0)
   }
 
-  if (/^\d{12}$/.test(profile)) {
-    const matches = findProfiles(await getProfiles(), profile)
-    if (matches.length === 0) {
-      printError(`  No profiles found for AWS account ${profile}`)
-      process.exit(1)
-    }
+  const selected = await resolveProfile(profile)
+  if (!selected) process.exit(0)
+  await handleProfile(selected)
+}
 
-    let selected: string | null
-    if (matches.length === 1) {
-      selected = matches[0].name
-    } else {
-      if (!process.stdin.isTTY) {
-        printError(
-          `  Multiple profiles found for AWS account ${profile}: ${matches.map((match) => match.name).join(', ')}. Use --profile with a profile name or run in a terminal to select one.`,
-        )
-        process.exit(1)
-      }
-      const current = process.env.AWS_PROFILE || process.env.AWS_DEFAULT_PROFILE
-      selected = await selectProfile(matches, current)
-      if (!selected) process.exit(0)
-      process.stderr.write('\n')
+/**
+ * The profile a name, partial name or account ID refers to. The picker is only
+ * shown, limited to the matches, when there's more than one. Returns null if
+ * the user cancels it.
+ */
+async function resolveProfile(query: string): Promise<string | null> {
+  // Checked first so exact names work for profiles the picker doesn't list
+  // (e.g. those only in ~/.aws/config)
+  const name = baseProfileName(query)
+  if (await profileExists(name)) return name
+
+  const profiles = await getProfiles()
+  const isAccountId = /^\d{12}$/.test(query)
+  const matches = isAccountId
+    ? findProfiles(profiles, query)
+    : fuzzyFindProfiles(profiles, name)
+  const target = isAccountId ? `AWS account ${query}` : `"${query}"`
+
+  if (matches.length === 0) {
+    printError(`  ✖  No profiles found for ${target}`)
+    if (!isAccountId && profiles.length > 0) {
+      printError(`     Available: ${profiles.map((p) => p.name).join(', ')}`)
     }
-    await handleProfile(selected)
-    process.exit(0)
+    process.exit(1)
   }
 
-  // Profile specified explicitly
-  await handleProfile(profile)
+  if (matches.length === 1) {
+    if (!isAccountId) {
+      process.stderr.write(
+        chalk.dim(`  Matched "${query}" to ${chalk.white(matches[0].name)}\n`),
+      )
+    }
+    return matches[0].name
+  }
+
+  if (!process.stdin.isTTY) {
+    printError(
+      `  ✖  Multiple profiles found for ${target}: ${matches.map((match) => match.name).join(', ')}\n` +
+        `     Use a full profile name, or run in a terminal to select one.`,
+    )
+    process.exit(1)
+  }
+
+  const current = process.env.AWS_PROFILE || process.env.AWS_DEFAULT_PROFILE
+  const selected = await selectProfile(matches, current)
+  if (selected) process.stderr.write('\n')
+  return selected
 }
 
 try {

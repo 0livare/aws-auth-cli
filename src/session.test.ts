@@ -5,13 +5,13 @@ const inMinutes = (m: number) => new Date(Date.now() + m * 60_000)
 
 describe('isSessionUsable', () => {
   test('accepts a session with plenty of time left', () => {
-    expect(isSessionUsable(inMinutes(30))).toBe(true)
+    expect(isSessionUsable(inMinutes(16))).toBe(true)
   })
 
   test('rejects missing, expired, and nearly expired sessions', () => {
     expect(isSessionUsable(null)).toBe(false)
     expect(isSessionUsable(inMinutes(-1))).toBe(false)
-    expect(isSessionUsable(inMinutes(2))).toBe(false)
+    expect(isSessionUsable(inMinutes(14))).toBe(false)
   })
 })
 

@@ -1,4 +1,5 @@
 import {createInterface} from 'readline/promises'
+import {awsErrorLines, indentAndWrap} from './aws-error'
 import chalk from './chalk'
 import {getConfigValue, getInheritedSettings} from './credentials'
 import {writeSessionCredentials} from './credentials-file'
@@ -134,7 +135,7 @@ export async function assumeRoleWithMfa(
       process.stderr.write(
         chalk.yellow(
           `  ⚠  No one_password_item / op_item found in ${where} — skipping MFA\n` +
-            `     Add one_password_item to ~/.aws/config, or pass a token: aws-auth <token> -p ${profile}\n`,
+            `     Add one_password_item to ~/.aws/config, or pass a token: aws-auth ${profile} <token>\n`,
         ),
       )
       return 'skip'
@@ -228,7 +229,10 @@ export async function assumeRoleWithMfa(
   if (exitCode !== 0) {
     const errText = await new Response(proc.stderr).text()
     process.stderr.write(
-      chalk.red(`  ✖  assume-role failed: ${errText.trim()}\n`),
+      chalk.red(
+        `  ✖  Couldn't assume role for [${profile}]\n` +
+          `${indentAndWrap(awsErrorLines(errText), '     ')}\n`,
+      ),
     )
     return 'error'
   }
